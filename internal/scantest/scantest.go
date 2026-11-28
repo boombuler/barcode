@@ -23,7 +23,11 @@
 //
 // # Supported Scanners
 //
-//   - zxing: scans with ZXingReader from the zxing-cpp project.
+//   - zxing: scans with ZXingReader from the [zxing-cpp] project.
+//   - zbar: scans with zbarimg from the [ZBar] project.
+//
+// [zxing-cpp]: https://github.com/zxing-cpp/zxing-cpp
+// [ZBar]: https://github.com/mchehab/zbar
 package scantest
 
 import (
@@ -65,7 +69,10 @@ type entry struct {
 }
 
 // scanners is every known scanner.
-var scanners = []entry{{"zxing", lookupZXing}}
+var scanners = []entry{
+	{"zxing", lookupZXing},
+	{"zbar", lookupZBar},
+}
 
 // Scanner is an external scanner that reads a Format.
 type Scanner struct {
