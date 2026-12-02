@@ -130,6 +130,10 @@ func Encode(data []byte, minECCPercent int, userSpecifiedLayers int) (barcode.Ba
 
 // Encode returns an aztec barcode with the given content and color scheme
 func EncodeWithColor(data []byte, minECCPercent int, userSpecifiedLayers int, color barcode.ColorScheme) (barcode.Barcode, error) {
+	if minECCPercent < 0 {
+		return nil, fmt.Errorf("illegal value %d for minECCPercent", minECCPercent)
+	}
+
 	bits := highlevelEncode(data)
 	eccBits := ((bits.Len() * minECCPercent) / 100) + 11
 	totalSizeBits := bits.Len() + eccBits
