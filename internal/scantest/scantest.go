@@ -34,6 +34,8 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"image"
+	"image/draw"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -198,7 +200,10 @@ func EncodePNG(bc barcode.Barcode) ([]byte, error) {
 	// Minimum width of a module (X) is up to application to
 	// decide based on equipment for producing and reading
 	// symbols. In our case, the scanner is the main constraint.
-	const moduleWidth = 2 // px
+	const moduleWidth = 4 // px
+	// Minimum margin is the same irrespective of symbology so
+	// scanning isn't dependent on implementation of quiet zones.
+	const margin = 10 * moduleWidth // px
 
 	b := bc.Bounds()
 	scaled, err := barcode.Scale(bc,
@@ -207,8 +212,13 @@ func EncodePNG(bc barcode.Barcode) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	sb := scaled.Bounds()
+	img := image.NewRGBA(image.Rect(0, 0, sb.Dx()+2*margin, sb.Dy()+2*margin))
+	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
+	draw.Draw(img, sb.Sub(sb.Min).Add(image.Pt(margin, margin)), scaled, sb.Min, draw.Src)
+
 	var buf bytes.Buffer
-	if err := png.Encode(&buf, scaled); err != nil {
+	if err := png.Encode(&buf, img); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil
