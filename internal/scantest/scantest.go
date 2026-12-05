@@ -36,6 +36,7 @@ import (
 	"fmt"
 	"image/png"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -211,6 +212,28 @@ func EncodePNG(bc barcode.Barcode) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// WritePNG encodes bc with [EncodePNG], writes the result to a file
+// in t.ArtifactDir, and returns the path name of the file.
+//
+// When t fails, it logs the name of the file.
+func WritePNG(t *testing.T, bc barcode.Barcode) string {
+	t.Helper()
+	data, err := EncodePNG(bc)
+	if err != nil {
+		t.Fatalf("EncodePNG: %v", err)
+	}
+	img := filepath.Join(t.ArtifactDir(), "barcode.png")
+	if err := os.WriteFile(img, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("scan image: %s (kept by go test -artifacts)", img)
+		}
+	})
+	return img
 }
 
 // version is a scanner's major.minor.patch version.
