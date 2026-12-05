@@ -70,3 +70,18 @@ func TestImage(t *testing.T) {
 		},
 	})
 }
+
+func Test_EncodeNegativeECCPercent(t *testing.T) {
+	// A negative minECCPercent must be rejected with an error. Previously it
+	// made eccBits negative, which let the data fill the whole layer so that
+	// zero error-correction words were requested, panicking the Reed-Solomon
+	// encoder with a slice bounds error.
+	if _, err := Encode([]byte("00a000a000\""), -88, -1); err == nil {
+		t.Error("expected an error for a negative minECCPercent, got nil")
+	}
+	for _, ecc := range []int{-1, -33, -100} {
+		if _, err := Encode([]byte("hello world"), ecc, DEFAULT_LAYERS); err == nil {
+			t.Errorf("expected an error for minECCPercent %d, got nil", ecc)
+		}
+	}
+}
