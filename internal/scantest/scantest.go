@@ -25,9 +25,11 @@
 //
 //   - zxing: scans with ZXingReader from the [zxing-cpp] project.
 //   - zbar: scans with zbarimg from the [ZBar] project.
+//   - dmtx: scans Data Matrix with dmtxread from the [dmtx-utils] project.
 //
 // [zxing-cpp]: https://github.com/zxing-cpp/zxing-cpp
 // [ZBar]: https://github.com/mchehab/zbar
+// [dmtx-utils]: https://github.com/dmtx/dmtx-utils
 package scantest
 
 import (
@@ -52,6 +54,7 @@ type Format int
 const (
 	QRCode Format = iota + 1
 	PDF417
+	DataMatrix
 )
 
 // env is the environment variable that selects the scanners.
@@ -75,6 +78,7 @@ type entry struct {
 var scanners = []entry{
 	{"zxing", lookupZXing},
 	{"zbar", lookupZBar},
+	{"dmtx", lookupDmtx},
 }
 
 // Scanner is an external scanner that reads a Format.

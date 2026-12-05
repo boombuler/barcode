@@ -26,6 +26,8 @@ func lookupZXing(t *testing.T, f Format) (decoder, error) {
 		format = "QR Code"
 	case PDF417:
 		format = "PDF417"
+	case DataMatrix:
+		format = "Data Matrix"
 	default:
 		return nil, errUnsupported
 	}
