@@ -45,8 +45,6 @@ type scanTest struct {
 	name  string
 	data  string
 	level byte
-	// skip is set with a description about why a scan is expected to fail.
-	skip string
 }
 
 var scanTests = []scanTest{
@@ -127,16 +125,11 @@ func TestScanZXing(t *testing.T) {
 			}()
 
 			got, err := scanZXing(t, reader, pngPath)
-			if err == nil && !bytes.Equal(got, []byte(tt.data)) {
-				err = fmt.Errorf("decoded %q (% x), want %q (% x)", got, got, tt.data, tt.data)
-			}
-			switch {
-			case err != nil && tt.skip != "":
-				t.Skipf("ZXingReader: %v (known bug: %s)", err, tt.skip)
-			case err != nil:
+			if err != nil {
 				t.Errorf("ZXingReader: %v", err)
-			case tt.skip != "":
-				t.Errorf("ZXingReader: decoded %q; known bug %q no longer reproduces, so remove skip", got, tt.skip)
+			}
+			if !bytes.Equal(got, []byte(tt.data)) {
+				t.Errorf("ZXingReader: decoded %q (% x), want %q (% x)", got, got, tt.data, tt.data)
 			}
 		})
 	}
