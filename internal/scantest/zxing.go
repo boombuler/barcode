@@ -49,7 +49,7 @@ func lookupZXing(t *testing.T, f Format) (decoder, error) {
 	return zxing{path: path, format: format}, nil
 }
 
-func (z zxing) decode(t *testing.T, img string) ([]byte, error) {
+func (z zxing) decode(t *testing.T, img string) (Result, error) {
 	t.Helper()
 
 	// ZXingReader prints a line of JSON for each symbol it finds, with Error
@@ -63,7 +63,7 @@ func (z zxing) decode(t *testing.T, img string) ([]byte, error) {
 		t.Logf("ZXingReader: stderr: %s", s)
 	}
 	if len(stdout) == 0 && err != nil {
-		return nil, err
+		return Result{}, err
 	}
 
 	var decoded, failed []zxingResult
@@ -71,7 +71,7 @@ func (z zxing) decode(t *testing.T, img string) ([]byte, error) {
 	for dec.More() {
 		var res zxingResult
 		if err := dec.Decode(&res); err != nil {
-			return nil, fmt.Errorf("parsing output: %v\n%s", err, stdout)
+			return Result{}, fmt.Errorf("parsing output: %v\n%s", err, stdout)
 		}
 		if res.Error != "" {
 			failed = append(failed, res)
@@ -81,17 +81,17 @@ func (z zxing) decode(t *testing.T, img string) ([]byte, error) {
 	}
 	switch {
 	case len(decoded) == 0 && len(failed) == 0:
-		return nil, errors.New("no symbol found")
+		return Result{}, errors.New("no symbol found")
 	case len(decoded) == 0:
-		return nil, errors.New(failed[0].Error)
+		return Result{}, errors.New(failed[0].Error)
 	case len(decoded) > 1:
-		return nil, fmt.Errorf("found %d symbols, want 1", len(decoded))
+		return Result{}, fmt.Errorf("found %d symbols, want 1", len(decoded))
 	}
 	res := decoded[0]
 	if res.Format != z.format {
-		return nil, fmt.Errorf("format = %q, want %q", res.Format, z.format)
+		return Result{}, fmt.Errorf("format = %q, want %q", res.Format, z.format)
 	}
-	return res.Bytes, nil
+	return Result{Data: res.Bytes, Identifier: res.Identifier}, nil
 }
 
 // zxingResult holds the fields of ZXingReader -json output.
@@ -99,7 +99,9 @@ type zxingResult struct {
 	Format string `json:"Format"`
 	// Bytes is the exact decoded content.
 	Bytes hexBytes `json:"Bytes"`
-	Error string   `json:"Error"`
+	// Identifier is the symbology identifier, such as "]d2".
+	Identifier string `json:"Identifier"`
+	Error      string `json:"Error"`
 }
 
 // hexBytes decodes space-separated hex, such as "50 44 46".

@@ -87,8 +87,8 @@ func TestScan(t *testing.T) {
 					if err != nil {
 						t.Errorf("%s: %v", sc.Name, err)
 					}
-					if !bytes.Equal(got, []byte(tt.data)) {
-						t.Errorf("decoded %q (% x), want %q (% x)", got, got, tt.data, tt.data)
+					if !bytes.Equal(got.Data, []byte(tt.data)) {
+						t.Errorf("decoded %q (% x), want %q (% x)", got.Data, got.Data, tt.data, tt.data)
 					}
 				})
 			}

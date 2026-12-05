@@ -62,7 +62,7 @@ var errUnsupported = errors.New("format not supported")
 
 // decoder decodes the single symbol in a PNG.
 type decoder interface {
-	decode(t *testing.T, img string) ([]byte, error)
+	decode(t *testing.T, img string) (Result, error)
 }
 
 // entry registers a scanner under its BARCODE_SCANNERS name.
@@ -85,10 +85,19 @@ type Scanner struct {
 	err error   // why the scanner is unavailable
 }
 
-// Scan returns the decoded content of a single symbol in img.
+// Result is what a scanner decoded from a symbol.
+type Result struct {
+	// Data is the decoded content.
+	Data []byte
+	// Identifier is the symbology identifier, such as "]d2". It is empty
+	// when the scanner doesn't report one.
+	Identifier string
+}
+
+// Scan decodes the single symbol in img.
 //
 // It skips t when the scanner is unavailable.
-func (s Scanner) Scan(t *testing.T, img string) ([]byte, error) {
+func (s Scanner) Scan(t *testing.T, img string) (Result, error) {
 	t.Helper()
 	if s.err != nil {
 		t.Skip(s.err)

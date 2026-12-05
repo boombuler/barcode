@@ -63,8 +63,8 @@ func TestScan(t *testing.T) {
 			for _, sc := range scanners {
 				t.Run(sc.Name, func(t *testing.T) {
 					got, err := sc.Scan(t, img)
-					if err == nil && !bytes.Equal(got, []byte(tt.data)) {
-						err = fmt.Errorf("decoded %q (% x), want %q (% x)", got, got, tt.data, tt.data)
+					if err == nil && !bytes.Equal(got.Data, []byte(tt.data)) {
+						err = fmt.Errorf("decoded %q (% x), want %q (% x)", got.Data, got.Data, tt.data, tt.data)
 					}
 					if err != nil {
 						t.Errorf("%s: %v", sc.Name, err)
