@@ -4,49 +4,22 @@ package pdf417
 
 import (
 	"bytes"
-	"encoding/hex"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"image/png"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
-	"github.com/boombuler/barcode"
+	"github.com/boombuler/barcode/internal/scantest"
 )
 
-// Scan tests render each fixture to a PNG and decode it with an
-// external scanner to increase confidence that the encoded data is
-// read exactly by the scanner.
-//
-// The BARCODE_SCANNERS environment variable configures which scanners
-// are used by tests.
-//
-//   - auto (default): uses all scanners; skips uninstalled or old versions
-//   - all: uses all known scanners; fails on uninstalled or old versions
-//   - none: use no scanners; skips all scanner tests
-//
-// Alternatively, a comma-separated list of scanners can be provided
-// from the following list:
-//
-//   - zxing: scans with ZXingReader from the zxing-cpp project.
-//
-// Skipped scanners report the reason when running tests with verbose output.
-const scannersEnv = "BARCODE_SCANNERS"
-
-// knownScanners lists the names accepted in BARCODE_SCANNERS.
-var knownScanners = []string{"zxing"}
+// Scan tests render each test case to a PNG and decode it with an
+// external scanner. See package scantest for how BARCODE_SCANNERS
+// selects the scanners.
 
 type scanTest struct {
 	name  string
 	data  string
 	level byte
-	// skip is set with a description about why a scan is expected to fail.
-	skip string
 }
 
 var scanTests = []scanTest{
@@ -97,8 +70,8 @@ var scanTests = []scanTest{
 	{name: "dims/min-rows", data: "A", level: 0},
 }
 
-func TestScanZXing(t *testing.T) {
-	reader := lookupZXing(t)
+func TestScan(t *testing.T) {
+	scanners := scantest.Find(t, scantest.PDF417)
 	artifacts := t.ArtifactDir()
 
 	for _, tt := range scanTests {
@@ -111,9 +84,9 @@ func TestScanZXing(t *testing.T) {
 				t.Errorf("Encode(%q, %d).Content() = %q, want %q", tt.data, tt.level, content, tt.data)
 			}
 
-			pngData, err := encodeScanPNG(bc)
+			pngData, err := scantest.EncodePNG(bc)
 			if err != nil {
-				t.Fatalf("encodeScanPNG: %v", err)
+				t.Fatalf("EncodePNG: %v", err)
 			}
 			pngPath := filepath.Join(artifacts, strings.ReplaceAll(tt.name, "/", "_")+".png")
 			if err := os.WriteFile(pngPath, pngData, 0o644); err != nil {
@@ -126,192 +99,17 @@ func TestScanZXing(t *testing.T) {
 				}
 			}()
 
-			got, err := scanZXing(t, reader, pngPath)
-			if err == nil && !bytes.Equal(got, []byte(tt.data)) {
-				err = fmt.Errorf("decoded %q (% x), want %q (% x)", got, got, tt.data, tt.data)
-			}
-			switch {
-			case err != nil && tt.skip != "":
-				t.Skipf("ZXingReader: %v (known bug: %s)", err, tt.skip)
-			case err != nil:
-				t.Errorf("ZXingReader: %v", err)
-			case tt.skip != "":
-				t.Errorf("ZXingReader: decoded %q; known bug %q no longer reproduces, so remove skip", got, tt.skip)
+			for _, sc := range scanners {
+				t.Run(sc.Name, func(t *testing.T) {
+					got, err := sc.Scan(t, pngPath)
+					if err != nil {
+						t.Errorf("%s: %v", sc.Name, err)
+					}
+					if !bytes.Equal(got, []byte(tt.data)) {
+						t.Errorf("decoded %q (% x), want %q (% x)", got, got, tt.data, tt.data)
+					}
+				})
 			}
 		})
 	}
-}
-
-func encodeScanPNG(bc barcode.Barcode) ([]byte, error) {
-	// Minimum width of a module (X) is up to application to
-	// decide based on equipment for producing and reading
-	// symbols. In our case, the scanner is the main constraint.
-	const moduleWidth = 2 // px
-
-	b := bc.Bounds()
-	scaled, err := barcode.Scale(bc,
-		b.Dx()*moduleWidth,
-		b.Dy()*moduleWidth)
-	if err != nil {
-		return nil, err
-	}
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, scaled); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
-}
-
-// scanZXing returns the content of the single PDF417 symbol in the path.
-func scanZXing(t *testing.T, reader, path string) ([]byte, error) {
-	t.Helper()
-
-	// ZXingReader prints JSON for a symbol it finds, with Error set when the
-	// symbol fails to decode. Otherwise stdout is empty, and the exit status and
-	// stderr say why.
-	cmd := exec.Command(reader, "-formats", "pdf417", "-single", "-errors", "-json", path)
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	stdout, err := cmd.Output()
-	if s := strings.TrimSpace(stderr.String()); s != "" {
-		t.Logf("ZXingReader: stderr: %s", s)
-	}
-	if len(stdout) == 0 && err != nil {
-		return nil, err
-	}
-	if len(stdout) == 0 {
-		return nil, errors.New("no symbol found")
-	}
-
-	var res zxingResult
-	if err := json.Unmarshal(stdout, &res); err != nil {
-		return nil, fmt.Errorf("parsing output: %v\n%s", err, stdout)
-	}
-	if res.Error != "" {
-		return nil, errors.New(res.Error)
-	}
-	if res.Format != "PDF417" {
-		return nil, fmt.Errorf("format = %q, want PDF417", res.Format)
-	}
-	return res.Bytes, nil
-}
-
-// zxingResult holds the fields of ZXingReader -json output.
-type zxingResult struct {
-	Format string `json:"Format"`
-	// Bytes is the exact for byte decoded content.
-	Bytes hexBytes `json:"Bytes"`
-	Error string   `json:"Error"`
-}
-
-// hexBytes decodes space-separated hex, such as "50 44 46".
-type hexBytes []byte
-
-func (b *hexBytes) UnmarshalText(text []byte) error {
-	decoded, err := hex.DecodeString(strings.ReplaceAll(string(text), " ", ""))
-	if err != nil {
-		return err
-	}
-	*b = decoded
-	return nil
-}
-
-func lookupZXing(t *testing.T) string {
-	t.Helper()
-	scanner := barcodeScanners(t)["zxing"]
-	if !scanner.Enabled {
-		t.Skipf("%s: zxing not listed", scannersEnv)
-	}
-	unavailable := t.Skipf
-	if scanner.Required {
-		unavailable = t.Fatalf
-	}
-
-	path, err := exec.LookPath("ZXingReader")
-	if err != nil {
-		unavailable("ZXingReader: not found in $PATH")
-	}
-	out, err := exec.Command(path, "-version").Output()
-	if err != nil {
-		unavailable("ZXingReader: -version: %v", err)
-	}
-	version, err := parseZXingVersion(string(out))
-	if err != nil {
-		unavailable("ZXingReader: -version: %v", err)
-	}
-	t.Logf("ZXingReader: using %s, version %v", path, version)
-
-	minVersion := scannerVersion{3, 1, 1}
-	if compareVersions(version, minVersion) < 0 {
-		unavailable("ZXingReader: version %v is older than the minimum %v", version, minVersion)
-	}
-	return path
-}
-
-type scannerOptions struct {
-	Enabled  bool
-	Required bool
-}
-
-type scannerSet map[string]scannerOptions
-
-var scannerUsage = "want auto, all, none or a comma-separated list of: " +
-	strings.Join(knownScanners, ", ")
-
-func barcodeScanners(t *testing.T) scannerSet {
-	t.Helper()
-	v, set := os.LookupEnv(scannersEnv)
-	if !set {
-		v = "auto"
-	}
-
-	scanners := make(scannerSet)
-	switch v {
-	case "auto", "all":
-		for _, name := range knownScanners {
-			scanners[name] = scannerOptions{Enabled: true, Required: v == "all"}
-		}
-		return scanners
-	case "none":
-		return nil
-	}
-
-	for name := range strings.SplitSeq(v, ",") {
-		name = strings.TrimSpace(name)
-		if len(name) == 0 {
-			t.Fatalf("%s: empty scanner name in %q; %s", scannersEnv, v, scannerUsage)
-		}
-		if !slices.Contains(knownScanners, name) {
-			t.Fatalf("%s: unknown scanner %q in %q; %s", scannersEnv, name, v, scannerUsage)
-		}
-		scanners[name] = scannerOptions{Enabled: true, Required: true}
-	}
-	return scanners
-}
-
-// scannerVersion is a major.minor.patch version.
-type scannerVersion [3]int
-
-func (v scannerVersion) String() string {
-	return fmt.Sprintf("%d.%d.%d", v[0], v[1], v[2])
-}
-
-func parseZXingVersion(s string) (scannerVersion, error) {
-	var v scannerVersion
-	if _, err := fmt.Sscanf(s, "ZXingReader version %d.%d.%d", &v[0], &v[1], &v[2]); err != nil {
-		return v, fmt.Errorf("unexpected output %q: %v", strings.TrimSpace(s), err)
-	}
-	return v, nil
-}
-
-func compareVersions(a, b scannerVersion) int {
-	for i := range a {
-		if a[i] != b[i] {
-			if a[i] < b[i] {
-				return -1
-			}
-			return 1
-		}
-	}
-	return 0
 }
