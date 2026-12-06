@@ -115,20 +115,22 @@ func scale2DCode(bc Barcode, width, height int, fill color.Color) (Barcode, erro
 	orgWidth := orgBounds.Max.X - orgBounds.Min.X
 	orgHeight := orgBounds.Max.Y - orgBounds.Min.Y
 
-	factor := int(math.Min(float64(width)/float64(orgWidth), float64(height)/float64(orgHeight)))
-	if factor <= 0 {
+	factor := math.Min(float64(width)/float64(orgWidth), float64(height)/float64(orgHeight))
+	if factor < 1 {
 		return nil, fmt.Errorf("can not scale barcode to an image smaller than %dx%d", orgWidth, orgHeight)
 	}
 
-	offsetX := (width - (orgWidth * factor)) / 2
-	offsetY := (height - (orgHeight * factor)) / 2
+	scaledWidth := int(float64(orgWidth) * factor)
+	scaledHeight := int(float64(orgHeight) * factor)
+	offsetX := (width - scaledWidth) / 2
+	offsetY := (height - scaledHeight) / 2
 
 	wrap := func(x, y int) color.Color {
-		if x < offsetX || y < offsetY {
+		if x < offsetX || y < offsetY || x >= offsetX+scaledWidth || y >= offsetY+scaledHeight {
 			return fill
 		}
-		x = (x - offsetX) / factor
-		y = (y - offsetY) / factor
+		x = int(float64(x-offsetX) / factor)
+		y = int(float64(y-offsetY) / factor)
 		if x >= orgWidth || y >= orgHeight {
 			return fill
 		}
