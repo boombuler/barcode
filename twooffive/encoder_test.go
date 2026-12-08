@@ -53,6 +53,15 @@ func Test_Encode(t *testing.T) {
 	testEncode(true, "12345670", "101011101000101011100011101110100010100011101000111000101010101000111000111011101")
 }
 
+func TestInterleavedRejectsNonDigits(t *testing.T) {
+	// An even byte count does not guarantee a complete pair of digits.
+	for _, content := range []string{"é", "12é", "12🙂", "1A", "A1"} {
+		if code, err := Encode(content, true); err == nil || code != nil {
+			t.Errorf("Encode(%q, true) = (%v, %v), want nil and an error", content, code, err)
+		}
+	}
+}
+
 func TestImage(t *testing.T) {
 	imagetest.Run(t, imagetest.Encoder{
 		Encode: func() (barcode.Barcode, error) {
