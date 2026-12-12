@@ -117,6 +117,9 @@ func (z zxing) decode(t *testing.T, img string) (Result, error) {
 	if res.Format != z.reported {
 		return Result{}, fmt.Errorf("format = %q, want %q", res.Format, z.reported)
 	}
+	if res.Identifier == "" {
+		return Result{}, errors.New("no symbology identifier")
+	}
 	return Result{Data: res.Bytes, Identifier: res.Identifier}, nil
 }
 
