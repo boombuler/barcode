@@ -57,6 +57,10 @@ const (
 	DataMatrix
 	Aztec
 	Codabar
+	// Code39 strictly reads without expanding full ASCII shift pairs.
+	Code39
+	// Code39FullASCII reads and expands full ASCII shift pairs.
+	Code39FullASCII
 )
 
 // env is the environment variable that selects the scanners.
