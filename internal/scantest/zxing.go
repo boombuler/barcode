@@ -28,6 +28,8 @@ func lookupZXing(t *testing.T, f Format) (decoder, error) {
 		format = "PDF417"
 	case DataMatrix:
 		format = "Data Matrix"
+	case Aztec:
+		format = "Aztec"
 	default:
 		return nil, errUnsupported
 	}

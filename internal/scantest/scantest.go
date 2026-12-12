@@ -55,6 +55,7 @@ const (
 	QRCode Format = iota + 1
 	PDF417
 	DataMatrix
+	Aztec
 )
 
 // env is the environment variable that selects the scanners.
