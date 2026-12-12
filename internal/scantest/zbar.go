@@ -45,7 +45,7 @@ func lookupZBar(t *testing.T, f Format) (decoder, error) {
 	return zbar{path: path, symbology: symbology}, nil
 }
 
-func (z zbar) decode(t *testing.T, img string) ([]byte, error) {
+func (z zbar) decode(t *testing.T, img string) (Result, error) {
 	t.Helper()
 
 	cmd := exec.Command(z.path, "-q",
@@ -66,14 +66,15 @@ func (z zbar) decode(t *testing.T, img string) ([]byte, error) {
 	}
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) && exitErr.ExitCode() == 4 {
-		return nil, errors.New("no symbol found")
+		return Result{}, errors.New("no symbol found")
 	}
 	if err != nil {
-		return nil, err
+		return Result{}, err
 	}
 	data, ok := bytes.CutSuffix(stdout, []byte("\n"))
 	if !ok {
-		return nil, fmt.Errorf("output %q doesn't end in a newline", stdout)
+		return Result{}, fmt.Errorf("output %q doesn't end in a newline", stdout)
 	}
-	return data, nil
+	// zbarimg reports no symbology identifier.
+	return Result{Data: data}, nil
 }

@@ -25,17 +25,22 @@
 //
 //   - zxing: scans with ZXingReader from the [zxing-cpp] project.
 //   - zbar: scans with zbarimg from the [ZBar] project.
+//   - dmtx: scans Data Matrix with dmtxread from the [dmtx-utils] project.
 //
 // [zxing-cpp]: https://github.com/zxing-cpp/zxing-cpp
 // [ZBar]: https://github.com/mchehab/zbar
+// [dmtx-utils]: https://github.com/dmtx/dmtx-utils
 package scantest
 
 import (
 	"bytes"
 	"errors"
 	"fmt"
+	"image"
+	"image/draw"
 	"image/png"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -49,6 +54,7 @@ type Format int
 const (
 	QRCode Format = iota + 1
 	PDF417
+	DataMatrix
 )
 
 // env is the environment variable that selects the scanners.
@@ -59,7 +65,7 @@ var errUnsupported = errors.New("format not supported")
 
 // decoder decodes the single symbol in a PNG.
 type decoder interface {
-	decode(t *testing.T, img string) ([]byte, error)
+	decode(t *testing.T, img string) (Result, error)
 }
 
 // entry registers a scanner under its BARCODE_SCANNERS name.
@@ -72,6 +78,7 @@ type entry struct {
 var scanners = []entry{
 	{"zxing", lookupZXing},
 	{"zbar", lookupZBar},
+	{"dmtx", lookupDmtx},
 }
 
 // Scanner is an external scanner that reads a Format.
@@ -82,10 +89,19 @@ type Scanner struct {
 	err error   // why the scanner is unavailable
 }
 
-// Scan returns the decoded content of a single symbol in img.
+// Result is what a scanner decoded from a symbol.
+type Result struct {
+	// Data is the decoded content.
+	Data []byte
+	// Identifier is the symbology identifier, such as "]d2". It is empty
+	// when the scanner doesn't report one.
+	Identifier string
+}
+
+// Scan decodes the single symbol in img.
 //
 // It skips t when the scanner is unavailable.
-func (s Scanner) Scan(t *testing.T, img string) ([]byte, error) {
+func (s Scanner) Scan(t *testing.T, img string) (Result, error) {
 	t.Helper()
 	if s.err != nil {
 		t.Skip(s.err)
@@ -197,7 +213,10 @@ func EncodePNG(bc barcode.Barcode) ([]byte, error) {
 	// Minimum width of a module (X) is up to application to
 	// decide based on equipment for producing and reading
 	// symbols. In our case, the scanner is the main constraint.
-	const moduleWidth = 2 // px
+	const moduleWidth = 4 // px
+	// Minimum margin is the same irrespective of symbology so
+	// scanning isn't dependent on implementation of quiet zones.
+	const margin = 10 * moduleWidth // px
 
 	b := bc.Bounds()
 	scaled, err := barcode.Scale(bc,
@@ -206,11 +225,38 @@ func EncodePNG(bc barcode.Barcode) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	sb := scaled.Bounds()
+	img := image.NewRGBA(image.Rect(0, 0, sb.Dx()+2*margin, sb.Dy()+2*margin))
+	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
+	draw.Draw(img, sb.Sub(sb.Min).Add(image.Pt(margin, margin)), scaled, sb.Min, draw.Src)
+
 	var buf bytes.Buffer
-	if err := png.Encode(&buf, scaled); err != nil {
+	if err := png.Encode(&buf, img); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// WritePNG encodes bc with [EncodePNG], writes the result to a file
+// in t.ArtifactDir, and returns the path name of the file.
+//
+// When t fails, it logs the name of the file.
+func WritePNG(t *testing.T, bc barcode.Barcode) string {
+	t.Helper()
+	data, err := EncodePNG(bc)
+	if err != nil {
+		t.Fatalf("EncodePNG: %v", err)
+	}
+	img := filepath.Join(t.ArtifactDir(), "barcode.png")
+	if err := os.WriteFile(img, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("scan image: %s (kept by go test -artifacts)", img)
+		}
+	})
+	return img
 }
 
 // version is a scanner's major.minor.patch version.

@@ -11,7 +11,7 @@ import (
 
 type fakeDecoder struct{}
 
-func (fakeDecoder) decode(*testing.T, string) ([]byte, error) { return nil, nil }
+func (fakeDecoder) decode(*testing.T, string) (Result, error) { return Result{}, nil }
 
 // fakeScanners holds one scanner that is found, one that is missing and
 // reads QR Code only, and one that reads nothing.

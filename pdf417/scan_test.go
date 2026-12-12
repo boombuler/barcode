@@ -4,8 +4,6 @@ package pdf417
 
 import (
 	"bytes"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -72,8 +70,6 @@ var scanTests = []scanTest{
 
 func TestScan(t *testing.T) {
 	scanners := scantest.Find(t, scantest.PDF417)
-	artifacts := t.ArtifactDir()
-
 	for _, tt := range scanTests {
 		t.Run(tt.name, func(t *testing.T) {
 			bc, err := Encode(tt.data, tt.level)
@@ -84,29 +80,15 @@ func TestScan(t *testing.T) {
 				t.Errorf("Encode(%q, %d).Content() = %q, want %q", tt.data, tt.level, content, tt.data)
 			}
 
-			pngData, err := scantest.EncodePNG(bc)
-			if err != nil {
-				t.Fatalf("EncodePNG: %v", err)
-			}
-			pngPath := filepath.Join(artifacts, strings.ReplaceAll(tt.name, "/", "_")+".png")
-			if err := os.WriteFile(pngPath, pngData, 0o644); err != nil {
-				t.Fatal(err)
-			}
-			defer func() {
-				if t.Failed() {
-					t.Logf("Encode(%q, %d)\nscan image: %s (kept by go test -artifacts)",
-						tt.data, tt.level, pngPath)
-				}
-			}()
-
+			img := scantest.WritePNG(t, bc)
 			for _, sc := range scanners {
 				t.Run(sc.Name, func(t *testing.T) {
-					got, err := sc.Scan(t, pngPath)
+					got, err := sc.Scan(t, img)
 					if err != nil {
 						t.Errorf("%s: %v", sc.Name, err)
 					}
-					if !bytes.Equal(got, []byte(tt.data)) {
-						t.Errorf("decoded %q (% x), want %q (% x)", got, got, tt.data, tt.data)
+					if !bytes.Equal(got.Data, []byte(tt.data)) {
+						t.Errorf("decoded %q (% x), want %q (% x)", got.Data, got.Data, tt.data, tt.data)
 					}
 				})
 			}
