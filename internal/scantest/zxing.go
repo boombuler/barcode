@@ -43,6 +43,10 @@ func lookupZXing(t *testing.T, f Format) (decoder, error) {
 		format = "Code 39 Extended"
 	case Code93:
 		format = "Code 93"
+	case EAN8:
+		format = "EAN-8"
+	case EAN13:
+		format = "EAN-13"
 	default:
 		return nil, errUnsupported
 	}

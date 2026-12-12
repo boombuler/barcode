@@ -62,6 +62,8 @@ const (
 	// Code39FullASCII reads and expands full ASCII shift pairs.
 	Code39FullASCII
 	Code93
+	EAN8
+	EAN13
 )
 
 // env is the environment variable that selects the scanners.

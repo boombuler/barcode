@@ -28,6 +28,10 @@ func lookupZBar(t *testing.T, f Format) (decoder, error) {
 		symbology = "code39"
 	case Code93:
 		symbology = "code93"
+	case EAN8:
+		symbology = "ean8"
+	case EAN13:
+		symbology = "ean13"
 	default:
 		return nil, errUnsupported
 	}
