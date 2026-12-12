@@ -26,6 +26,8 @@ func lookupZBar(t *testing.T, f Format) (decoder, error) {
 		symbology = "codabar"
 	case Code39:
 		symbology = "code39"
+	case Code93:
+		symbology = "code93"
 	default:
 		return nil, errUnsupported
 	}

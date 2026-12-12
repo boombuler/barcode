@@ -41,6 +41,8 @@ func lookupZXing(t *testing.T, f Format) (decoder, error) {
 		format, reported = "Code 39 Standard", "Code 39"
 	case Code39FullASCII:
 		format = "Code 39 Extended"
+	case Code93:
+		format = "Code 93"
 	default:
 		return nil, errUnsupported
 	}
