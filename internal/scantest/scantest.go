@@ -64,6 +64,7 @@ const (
 	Code93
 	EAN8
 	EAN13
+	ITF // Interleaved 2 of 5
 )
 
 // env is the environment variable that selects the scanners.
