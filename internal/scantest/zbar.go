@@ -22,6 +22,8 @@ func lookupZBar(t *testing.T, f Format) (decoder, error) {
 	switch f {
 	case QRCode:
 		symbology = "qrcode"
+	case Codabar:
+		symbology = "codabar"
 	default:
 		return nil, errUnsupported
 	}

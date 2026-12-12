@@ -56,6 +56,7 @@ const (
 	PDF417
 	DataMatrix
 	Aztec
+	Codabar
 )
 
 // env is the environment variable that selects the scanners.

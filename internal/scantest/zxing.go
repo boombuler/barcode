@@ -30,6 +30,8 @@ func lookupZXing(t *testing.T, f Format) (decoder, error) {
 		format = "Data Matrix"
 	case Aztec:
 		format = "Aztec"
+	case Codabar:
+		format = "Codabar"
 	default:
 		return nil, errUnsupported
 	}
