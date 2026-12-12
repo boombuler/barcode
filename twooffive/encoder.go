@@ -94,7 +94,9 @@ func EncodeWithColor(content string, interleaved bool, color barcode.ColorScheme
 	resBits.AddBit(mode.start...)
 
 	var lastRune *rune
-	for _, r := range content {
+	// Only ASCII digits are valid. Pair bytes just as the length check above does.
+	for i := 0; i < len(content); i++ {
+		r := rune(content[i])
 		var a, b pattern
 		if interleaved {
 			if lastRune == nil {
