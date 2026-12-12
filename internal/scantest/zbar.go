@@ -51,7 +51,7 @@ func (z zbar) decode(t *testing.T, img string) (Result, error) {
 	cmd := exec.Command(z.path, "-q",
 		// Print each symbol's data followed by a newline.
 		"--raw",
-		// Limit symoblogy to the type under test.
+		// Limit symbology to the type under test.
 		"-Sdisable", "-S"+z.symbology+".enable",
 		// Prevents converting data to UTF-8 so it doesn't
 		// guess other encodings (e.g. Shift JIS) when the
