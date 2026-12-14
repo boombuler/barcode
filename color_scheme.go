@@ -43,10 +43,14 @@ var ColorScheme32 = ColorScheme{
 }
 
 // NewPalettedColorScheme returns a color scheme which renders paletted images
-// using the given background and foreground colors.
-func NewPalettedColorScheme(background, foreground color.Color) ColorScheme {
+// of foreground on background. Its palette also includes any extra colors,
+// such as a fill for [ScaleWithFill].
+func NewPalettedColorScheme(foreground, background color.Color, extra ...color.Color) ColorScheme {
+	p := make(color.Palette, 0, 2+len(extra))
+	p = append(p, background, foreground)
+	p = append(p, extra...)
 	return ColorScheme{
-		Model:      color.Palette{background, foreground},
+		Model:      p,
 		Background: background,
 		Foreground: foreground,
 	}
@@ -56,4 +60,4 @@ func NewPalettedColorScheme(background, foreground color.Color) ColorScheme {
 // palette of colors. Encoders which support paletted images store a palette
 // index per pixel instead of a full color, so a two color barcode needs a
 // single bit per pixel.
-var ColorScheme1 = NewPalettedColorScheme(color.White, color.Black)
+var ColorScheme1 = NewPalettedColorScheme(color.Black, color.White)
