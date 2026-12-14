@@ -8,14 +8,18 @@ import (
 	"math"
 )
 
-type wrapFunc func(x, y int) color.Color
+// mapFunc maps from a pixel of the scaled barcode to the pixel (wx, wy)
+// of the wrapped barcode it shows. ok is false for the fill around the barcode.
+type mapFunc func(x, y int) (wx, wy int, ok bool)
 
 type scaledBarcode struct {
-	wrapped     Barcode
-	wrapperFunc wrapFunc
-	rect        image.Rectangle
-	// palette of the wrapped barcode, nil if it does not render paletted images
-	palette color.Palette
+	wrapped   Barcode
+	mapFunc   mapFunc
+	rect      image.Rectangle
+	fill      color.Color
+	indexes   []uint8 // palette index for each pixel of wrapped barcode
+	stride    int     // width of the wrapped barcode
+	fillIndex uint8   // palette index of pixels outside of wrapped barcode
 }
 
 type intCSscaledBC struct {
@@ -44,17 +48,27 @@ func (bc *scaledBarcode) Bounds() image.Rectangle {
 }
 
 func (bc *scaledBarcode) At(x, y int) color.Color {
-	return bc.wrapperFunc(x, y)
+	wx, wy, ok := bc.mapFunc(x, y)
+	if !ok {
+		return bc.fill
+	}
+	return bc.wrapped.At(wx, wy)
 }
 
-// ColorIndexAt looks the color of a pixel up in the palette of the wrapped
-// barcode. Resolving it through At keeps the index in sync with the rendered
-// color and covers the fill around the barcode, which is not required to be
-// part of the palette.
+// ColorIndexAt implements [image.PalettedImage].
 func (bc *scaledBarcode) ColorIndexAt(x, y int) uint8 {
+	wx, wy, ok := bc.mapFunc(x, y)
+	if !ok || bc.indexes == nil {
+		return bc.fillIndex
+	}
+	return bc.indexes[wy*bc.stride+wx]
+}
+
+// paletteIndex returns the index of the palette color nearest to c.
+func paletteIndex(palette color.Palette, c color.Color) uint8 {
 	// palettes larger than 256 entries can not be addressed by a uint8 index
 	// and are not renderable, so those fall back to the first entry.
-	if idx := bc.palette.Index(bc.At(x, y)); idx >= 0 && idx <= 255 {
+	if idx := palette.Index(c); idx >= 0 && idx <= 255 {
 		return uint8(idx)
 	}
 	return 0
@@ -96,13 +110,25 @@ func ScaleWithFill(bc Barcode, width, height int, fill color.Color) (Barcode, er
 	return nil, errors.New("unsupported barcode format")
 }
 
-func newScaledBC(wrapped Barcode, wrapperFunc wrapFunc, rect image.Rectangle) Barcode {
+func newScaledBC(wrapped Barcode, mapFunc mapFunc, rect image.Rectangle, fill color.Color) Barcode {
 	result := &scaledBarcode{
-		wrapped:     wrapped,
-		wrapperFunc: wrapperFunc,
-		rect:        rect,
+		wrapped: wrapped,
+		mapFunc: mapFunc,
+		rect:    rect,
+		fill:    fill,
 	}
-	result.palette, _ = wrapped.ColorModel().(color.Palette)
+	palette, _ := wrapped.ColorModel().(color.Palette)
+	if palette != nil {
+		result.fillIndex = paletteIndex(palette, fill)
+		w, h := wrapped.Bounds().Dx(), wrapped.Bounds().Dy()
+		result.stride = w
+		result.indexes = make([]uint8, 0, w*h)
+		for y := 0; y < h; y++ {
+			for x := 0; x < w; x++ {
+				result.indexes = append(result.indexes, paletteIndex(palette, wrapped.At(x, y)))
+			}
+		}
+	}
 
 	if _, ok := wrapped.(BarcodeIntCS); ok {
 		return &intCSscaledBC{*result}
@@ -123,22 +149,23 @@ func scale2DCode(bc Barcode, width, height int, fill color.Color) (Barcode, erro
 	offsetX := (width - (orgWidth * factor)) / 2
 	offsetY := (height - (orgHeight * factor)) / 2
 
-	wrap := func(x, y int) color.Color {
+	mapFunc := func(x, y int) (int, int, bool) {
 		if x < offsetX || y < offsetY {
-			return fill
+			return 0, 0, false
 		}
 		x = (x - offsetX) / factor
 		y = (y - offsetY) / factor
 		if x >= orgWidth || y >= orgHeight {
-			return fill
+			return 0, 0, false
 		}
-		return bc.At(x, y)
+		return x, y, true
 	}
 
 	return newScaledBC(
 		bc,
-		wrap,
+		mapFunc,
 		image.Rect(0, 0, width, height),
+		fill,
 	), nil
 }
 
@@ -152,21 +179,22 @@ func scale1DCode(bc Barcode, width, height int, fill color.Color) (Barcode, erro
 	}
 	offsetX := (width - (orgWidth * factor)) / 2
 
-	wrap := func(x, y int) color.Color {
+	mapFunc := func(x, y int) (int, int, bool) {
 		if x < offsetX {
-			return fill
+			return 0, 0, false
 		}
 		x = (x - offsetX) / factor
 
 		if x >= orgWidth {
-			return fill
+			return 0, 0, false
 		}
-		return bc.At(x, 0)
+		return x, 0, true
 	}
 
 	return newScaledBC(
 		bc,
-		wrap,
+		mapFunc,
 		image.Rect(0, 0, width, height),
+		fill,
 	), nil
 }
