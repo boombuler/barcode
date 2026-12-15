@@ -85,9 +85,10 @@ func check(t *testing.T, code barcode.Barcode, scheme barcode.ColorScheme) {
 		checkImage(t, code, code, scheme, nil)
 	})
 
-	// Ensure there is one pixel more on each side so fill can be tested.
+	// Make height non-limiting so the fitted barcode has top padding even
+	// when fractional scaling uses nearly all of the requested width.
 	b := code.Bounds()
-	width, height := b.Dx()*2+2, b.Dy()*2+2
+	width, height := b.Dx()*2+2, b.Dy()*3+3
 	t.Run("Scale", func(t *testing.T) {
 		img, err := barcode.Scale(code, width, height)
 		if err != nil {
