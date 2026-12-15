@@ -22,6 +22,20 @@ func lookupZBar(t *testing.T, f Format) (decoder, error) {
 	switch f {
 	case QRCode:
 		symbology = "qrcode"
+	case Codabar:
+		symbology = "codabar"
+	case Code39:
+		symbology = "code39"
+	case Code93:
+		symbology = "code93"
+	case EAN8:
+		symbology = "ean8"
+	case EAN13:
+		symbology = "ean13"
+	case ITF:
+		symbology = "i25"
+	case Code128:
+		symbology = "code128"
 	default:
 		return nil, errUnsupported
 	}
@@ -51,7 +65,7 @@ func (z zbar) decode(t *testing.T, img string) (Result, error) {
 	cmd := exec.Command(z.path, "-q",
 		// Print each symbol's data followed by a newline.
 		"--raw",
-		// Limit symoblogy to the type under test.
+		// Limit symbology to the type under test.
 		"-Sdisable", "-S"+z.symbology+".enable",
 		// Prevents converting data to UTF-8 so it doesn't
 		// guess other encodings (e.g. Shift JIS) when the

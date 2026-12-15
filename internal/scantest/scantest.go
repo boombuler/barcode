@@ -55,6 +55,17 @@ const (
 	QRCode Format = iota + 1
 	PDF417
 	DataMatrix
+	Aztec
+	Codabar
+	// Code39 strictly reads without expanding full ASCII shift pairs.
+	Code39
+	// Code39FullASCII reads and expands full ASCII shift pairs.
+	Code39FullASCII
+	Code93
+	EAN8
+	EAN13
+	ITF // Interleaved 2 of 5
+	Code128
 )
 
 // env is the environment variable that selects the scanners.
