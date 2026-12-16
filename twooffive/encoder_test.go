@@ -9,15 +9,26 @@ import (
 )
 
 func Test_AddCheckSum(t *testing.T) {
-	if sum, err := AddCheckSum("1234567"); err != nil || sum != "12345670" {
-		t.Fail()
+	tests := []struct {
+		content  string
+		checksum string
+	}{
+		// GS1 General Specifications R26.0 §7.9.1 Table 7-9.
+		{"37610425002123456", "9"},
+		// GS1 General Specifications R26.0 Figure 5-33.
+		{"0950110153001", "0"},
+		// Computed.
+		{"1234567", "0"},
+		{"1", "7"},
+		{"1456995111617", "6"},
 	}
-	if sum, err := AddCheckSum("1"); err != nil || sum != "17" {
-		t.Errorf("AddCheckSum(1) = %q, %v", sum, err)
+	for _, tt := range tests {
+		want := tt.content + tt.checksum
+		if got, err := AddCheckSum(tt.content); err != nil || got != want {
+			t.Errorf("AddCheckSum(%q) = %q, %v, want %q", tt.content, got, err, want)
+		}
 	}
-	if sum, err := AddCheckSum("1456995111617"); err != nil || sum != "14569951116176" {
-		t.Errorf("AddCheckSum(GTIN) = %q, %v", sum, err)
-	}
+
 	if _, err := AddCheckSum("1ABC"); err == nil {
 		t.Fail()
 	}
