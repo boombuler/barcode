@@ -6,6 +6,13 @@ import (
 
 var inputData = []int{16, 902, 1, 278, 827, 900, 295, 902, 2, 326, 823, 544, 900, 149, 900, 900}
 
+// ISO/IEC 15438:2006 Annex Q: "PDF417" (Table 6)
+func TestReedSolomonAnnexQ(t *testing.T) {
+	var level securitylevel = 1
+	expected := []int{452, 327, 657, 619}
+	compareIntSlice(t, expected, level.Compute([]int{5, 453, 178, 121, 239}), "Annex Q")
+}
+
 func TestReedSolomonComputeLevel0(t *testing.T) {
 	var level securitylevel = 0
 	expected := []int{156, 765}
