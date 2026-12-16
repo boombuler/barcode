@@ -35,6 +35,9 @@ func TestHighlevelEncode(t *testing.T) {
 	runTest("A7;", 28, 239, 29) // "A" to latch mixed, then ";" to shift punc
 	runTest("PDF417", 453, 178, 121, 239)
 
+	// AIM USA USS-PDF417 §2.2.5: "A" <ll> "d" <ml> ":102".
+	runTest("Ad:102", 27, 118, 421, 2)
+
 	// Example interaction between Text Compaction padding and Byte Compaction Mode Shift.
 	runTest("1<->@\x80aaaaaaa",
 		// <ml> "1"
