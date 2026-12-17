@@ -13,6 +13,8 @@ type pdfBarcode struct {
 	width int
 	code  *utils.BitList
 	color barcode.ColorScheme
+
+	moduleHeight int
 }
 
 var _ image.PalettedImage = (*pdfBarcode)(nil)
@@ -36,11 +38,11 @@ func (c *pdfBarcode) ColorScheme() barcode.ColorScheme {
 func (c *pdfBarcode) Bounds() image.Rectangle {
 	height := c.code.Len() / c.width
 
-	return image.Rect(0, 0, c.width, height*moduleHeight)
+	return image.Rect(0, 0, c.width, height*c.moduleHeight)
 }
 
 func (c *pdfBarcode) At(x, y int) color.Color {
-	if c.code.GetBit((y/moduleHeight)*c.width + x) {
+	if c.code.GetBit((y/c.moduleHeight)*c.width + x) {
 		return c.color.Foreground
 	}
 	return c.color.Background
