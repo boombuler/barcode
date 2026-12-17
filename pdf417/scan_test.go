@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/boombuler/barcode"
 	"github.com/boombuler/barcode/internal/scantest"
 )
 
@@ -78,17 +79,57 @@ func TestScan(t *testing.T) {
 				t.Errorf("Encode(%q, %d).Content() = %q, want %q", tt.data, tt.level, content, tt.data)
 			}
 
-			img := scantest.WritePNG(t, bc)
-			for _, sc := range scanners {
-				t.Run(sc.Name, func(t *testing.T) {
-					got, err := sc.Scan(t, img)
-					if err != nil {
-						t.Errorf("%s: %v", sc.Name, err)
-					}
-					if !bytes.Equal(got.Data, []byte(tt.data)) {
-						t.Errorf("decoded %q (% x), want %q (% x)", got.Data, got.Data, tt.data, tt.data)
-					}
-				})
+			checkScan(t, scanners, bc, tt.data)
+		})
+	}
+}
+
+var optionScanTests = []struct {
+	name string
+	data string
+	opts []Option
+}{
+	{name: "columns/1", data: "PDF417", opts: []Option{Level(2), WithColumns(1)}},
+	{name: "columns/30", data: "PDF417 Symbology Standard", opts: []Option{Level(2), WithColumns(30)}},
+	{name: "rows/90", data: strings.Repeat("a", 103), opts: []Option{Level(0), WithColumns(1), CompactionByte}},
+
+	{name: "byte/sixpack", data: "PDF417", opts: []Option{Level(2), WithColumns(3), CompactionByte}},
+	{name: "byte/padded", data: "héllo wörld", opts: []Option{Level(2), WithColumns(3), CompactionByte}},
+	{name: "byte/numeric", data: strings.Repeat("1234567890", 5), opts: []Option{Level(2), WithColumns(3), CompactionByte}},
+
+	// A Croatian payment slip (HUB3), which requires 9 columns, level 4
+	// and Byte Compaction.
+	{
+		name: "byte/hub3",
+		data: "HRVHUB30\nEUR\n000000000012345\n\n\n\nČokolada Šećer d.o.o.\nĐakovačka 1\n31000 Osijek\nHR1210010051863000160\nHR00\n123-2026\nOTHR\nPlaćanje računa 123\n",
+		opts: []Option{Level(4), WithColumns(9), CompactionByte},
+	},
+}
+
+func TestScanWithOptions(t *testing.T) {
+	scanners := scantest.Find(t, scantest.PDF417)
+	for _, tt := range optionScanTests {
+		t.Run(tt.name, func(t *testing.T) {
+			bc, err := EncodeWithOptions(tt.data, tt.opts...)
+			if err != nil {
+				t.Fatalf("EncodeWithOptions(%q, %v): %v", tt.data, tt.opts, err)
+			}
+			checkScan(t, scanners, bc, tt.data)
+		})
+	}
+}
+
+func checkScan(t *testing.T, scanners []scantest.Scanner, bc barcode.Barcode, data string) {
+	t.Helper()
+	img := scantest.WritePNG(t, bc)
+	for _, sc := range scanners {
+		t.Run(sc.Name, func(t *testing.T) {
+			got, err := sc.Scan(t, img)
+			if err != nil {
+				t.Errorf("%s: %v", sc.Name, err)
+			}
+			if !bytes.Equal(got.Data, []byte(data)) {
+				t.Errorf("decoded %q (% x), want %q (% x)", got.Data, got.Data, data, data)
 			}
 		})
 	}
