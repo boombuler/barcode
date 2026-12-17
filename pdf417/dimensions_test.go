@@ -7,8 +7,6 @@ import "testing"
 // length and level affect the size, so every combination is checked.
 func TestDimensionsFitData(t *testing.T) {
 	const (
-		// Annex O: (n + k) = (c * r) < 929
-		maxCodewords = 928
 		// At level 0: less the descriptor and 2 error correction codewords
 		maxDataCodewords = maxCodewords - 1 - 2
 	)
