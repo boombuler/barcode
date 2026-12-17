@@ -1,5 +1,3 @@
-//go:build go1.26
-
 // Package scantest provides support for testing decoding of barcodes.
 //
 // External barcode scanners are used to increase confidence that the
