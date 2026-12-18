@@ -32,9 +32,22 @@ func EncodeWithColor(data string, securityLevel byte, color barcode.ColorScheme)
 		return nil, fmt.Errorf("unable to fit data in barcode")
 	}
 
+	return newBarcode(data, dataWords, columns, rows, sl, color, moduleHeight), nil
+}
+
+// Encodes the given data as PDF417 barcode.
+// securityLevel should be between 0 and 8. The higher the number, the more
+// additional error-correction codes are added.
+func Encode(data string, securityLevel byte) (barcode.Barcode, error) {
+	return EncodeWithColor(data, securityLevel, barcode.ColorScheme16)
+}
+
+// newBarcode lays out the data codewords in a symbol of the given size.
+func newBarcode(data string, dataWords []int, columns, rows int, sl securitylevel, color barcode.ColorScheme, moduleHeight int) *pdfBarcode {
 	barcode := new(pdfBarcode)
 	barcode.data = data
 	barcode.color = color
+	barcode.moduleHeight = moduleHeight
 
 	codeWords := encodeData(dataWords, columns, rows, sl)
 
@@ -50,13 +63,13 @@ func EncodeWithColor(data string, securityLevel byte, color barcode.ColorScheme)
 		rowCodes := make([]int, 0, columns+4)
 
 		rowCodes = append(rowCodes, start_word)
-		rowCodes = append(rowCodes, getCodeword(table, getLeftCodeWord(rowNum, rows, columns, securityLevel)))
+		rowCodes = append(rowCodes, getCodeword(table, getLeftCodeWord(rowNum, rows, columns, byte(sl))))
 
 		for _, word := range row {
 			rowCodes = append(rowCodes, getCodeword(table, word))
 		}
 
-		rowCodes = append(rowCodes, getCodeword(table, getRightCodeWord(rowNum, rows, columns, securityLevel)))
+		rowCodes = append(rowCodes, getCodeword(table, getRightCodeWord(rowNum, rows, columns, byte(sl))))
 		rowCodes = append(rowCodes, stop_word)
 
 		codes = append(codes, rowCodes)
@@ -65,14 +78,7 @@ func EncodeWithColor(data string, securityLevel byte, color barcode.ColorScheme)
 	barcode.code = renderBarcode(codes)
 	barcode.width = (columns+4)*17 + 1
 
-	return barcode, nil
-}
-
-// Encodes the given data as PDF417 barcode.
-// securityLevel should be between 0 and 8. The higher the number, the more
-// additional error-correction codes are added.
-func Encode(data string, securityLevel byte) (barcode.Barcode, error) {
-	return EncodeWithColor(data, securityLevel, barcode.ColorScheme16)
+	return barcode
 }
 
 // encodeData returns the codewords of the PDF417 symbol matrix ready
