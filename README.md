@@ -47,6 +47,10 @@ func main() {
 }
 ```
 
+For a binary QR payload, use `qr.EncodeBytes(data, qr.M)` with a `[]byte`.
+This keeps the original bytes, including zero bytes, and uses QR byte mode
+even when the input could also be encoded as digits or alphanumeric text.
+
 ## Documentation ##
 See [GoDoc](https://godoc.org/github.com/boombuler/barcode)
 

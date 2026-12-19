@@ -72,6 +72,12 @@ func Encode(content string, level ErrorCorrectionLevel, mode Encoding) (barcode.
 	return EncodeWithColor(content, level, mode, barcode.ColorScheme16)
 }
 
+// EncodeBytes encodes data in QR byte mode without interpreting it as text.
+// Even a payload consisting entirely of digits stays in byte mode.
+func EncodeBytes(data []byte, level ErrorCorrectionLevel) (barcode.Barcode, error) {
+	return Encode(string(data), level, Unicode)
+}
+
 func render(data []byte, vi *versionInfo, color barcode.ColorScheme) *qrcode {
 	dim := vi.modulWidth()
 	results := make([]*qrcode, 8)
