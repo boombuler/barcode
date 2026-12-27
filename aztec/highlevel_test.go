@@ -39,6 +39,9 @@ func testHighLevelEncodeStringCnt(t *testing.T, s string, expectedBitCnt int) {
 }
 
 func Test_HighLevelEncode(t *testing.T) {
+	// Punctuation shift followed by a double quote (7) or apostrophe (12).
+	testHighLevelEncodeString(t, `"`, "..... ..XXX")
+	testHighLevelEncodeString(t, "'", "..... .XX..")
 	testHighLevelEncodeString(t, "A. b.",
 		// 'A'  P/S   '. ' L/L    b    D/L    '.'
 		"...X. ..... ...XX XXX.. ...XX XXXX. XX.X")
