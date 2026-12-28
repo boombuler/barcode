@@ -172,6 +172,9 @@ func scale2DCode(bc Barcode, width, height int, fill color.Color) (Barcode, erro
 func scale1DCode(bc Barcode, width, height int, fill color.Color) (Barcode, error) {
 	orgBounds := bc.Bounds()
 	orgWidth := orgBounds.Max.X - orgBounds.Min.X
+	if height <= 0 {
+		return nil, fmt.Errorf("can not scale barcode to a height of %d", height)
+	}
 	factor := int(float64(width) / float64(orgWidth))
 
 	if factor <= 0 {
