@@ -2,6 +2,7 @@
 package pdf417
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/boombuler/barcode"
@@ -32,9 +33,139 @@ func EncodeWithColor(data string, securityLevel byte, color barcode.ColorScheme)
 		return nil, fmt.Errorf("unable to fit data in barcode")
 	}
 
+	return newBarcode(data, dataWords, columns, rows, sl, color, moduleHeight), nil
+}
+
+// Encodes the given data as PDF417 barcode.
+// securityLevel should be between 0 and 8. The higher the number, the more
+// additional error-correction codes are added.
+func Encode(data string, securityLevel byte) (barcode.Barcode, error) {
+	return EncodeWithColor(data, securityLevel, barcode.ColorScheme16)
+}
+
+// Option configures EncodeWithOptions.
+type Option interface {
+	apply(cfg *config) error
+}
+
+type config struct {
+	level      Level
+	columns    int
+	compaction Compaction
+	quietZone  int
+}
+
+// Level is the error correction level, from 0 to 8. The higher the
+// level, the more error correction codewords are added.
+type Level int
+
+func (l Level) apply(cfg *config) error {
+	if l < 0 || l > 8 {
+		return fmt.Errorf("invalid level %d", l)
+	}
+	cfg.level = l
+	return nil
+}
+
+type columns int
+
+// WithColumns sets the number of data columns, from 1 to 30.
+// The number of rows follows from the amount of data.
+func WithColumns(n int) Option {
+	return columns(n)
+}
+
+func (c columns) apply(cfg *config) error {
+	if c < 1 || c > maxCols {
+		return fmt.Errorf("invalid number of columns %d", c)
+	}
+	cfg.columns = int(c)
+	return nil
+}
+
+// Compaction selects how the data is compacted into codewords.
+type Compaction int
+
+const (
+	// CompactionAuto switches between text, numeric and byte compaction.
+	// The implementation may change between releases.
+	CompactionAuto Compaction = iota
+	// CompactionByte uses Byte Compaction only, so the output is fixed.
+	CompactionByte
+)
+
+func (c Compaction) apply(cfg *config) error {
+	if c != CompactionAuto && c != CompactionByte {
+		return fmt.Errorf("invalid compaction %d", c)
+	}
+	cfg.compaction = c
+	return nil
+}
+
+type quietZone int
+
+// WithQuietZone sets the width of the quiet zone on each side, in modules.
+// The default is 2; 0 leaves it out.
+func WithQuietZone(n int) Option {
+	return quietZone(n)
+}
+
+func (q quietZone) apply(cfg *config) error {
+	if q < 0 {
+		return fmt.Errorf("invalid quiet zone %d", q)
+	}
+	cfg.quietZone = int(q)
+	return nil
+}
+
+// EncodeWithOptions encodes the given data as PDF417 barcode.
+//
+// The Level and WithColumns options are required. When an option is
+// given more than once, the last one is used. Each row is 3 modules high.
+// The symbol has a quiet zone of 2 modules unless WithQuietZone is given.
+func EncodeWithOptions(data string, opts ...Option) (barcode.Barcode, error) {
+	cfg := config{level: -1, quietZone: defaultQuietZone}
+	for _, opt := range opts {
+		if err := opt.apply(&cfg); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.level < 0 {
+		return nil, errors.New("level not set")
+	}
+	if cfg.columns == 0 {
+		return nil, errors.New("number of columns not set")
+	}
+
+	dataWords, err := compact(data, cfg.compaction)
+	if err != nil {
+		return nil, err
+	}
+
+	sl := securitylevel(cfg.level)
+	rows := max(minRows, calculateNumberOfRows(len(dataWords), sl.ErrorCorrectionWordCount(), cfg.columns))
+	if rows > maxOptionRows || cfg.columns*rows > maxCodewords {
+		return nil, fmt.Errorf("unable to fit data in barcode")
+	}
+
+	bc := newBarcode(data, dataWords, cfg.columns, rows, sl, barcode.ColorScheme16, optionModuleHeight)
+	bc.quietZone = cfg.quietZone
+	return bc, nil
+}
+
+func compact(data string, c Compaction) ([]int, error) {
+	if c == CompactionByte {
+		return encodeBinary([]byte(data), encBinary), nil
+	}
+	return highlevelEncode(data)
+}
+
+// newBarcode lays out the data codewords in a symbol of the given size.
+func newBarcode(data string, dataWords []int, columns, rows int, sl securitylevel, color barcode.ColorScheme, moduleHeight int) *pdfBarcode {
 	barcode := new(pdfBarcode)
 	barcode.data = data
 	barcode.color = color
+	barcode.moduleHeight = moduleHeight
 
 	codeWords := encodeData(dataWords, columns, rows, sl)
 
@@ -50,13 +181,13 @@ func EncodeWithColor(data string, securityLevel byte, color barcode.ColorScheme)
 		rowCodes := make([]int, 0, columns+4)
 
 		rowCodes = append(rowCodes, start_word)
-		rowCodes = append(rowCodes, getCodeword(table, getLeftCodeWord(rowNum, rows, columns, securityLevel)))
+		rowCodes = append(rowCodes, getCodeword(table, getLeftCodeWord(rowNum, rows, columns, byte(sl))))
 
 		for _, word := range row {
 			rowCodes = append(rowCodes, getCodeword(table, word))
 		}
 
-		rowCodes = append(rowCodes, getCodeword(table, getRightCodeWord(rowNum, rows, columns, securityLevel)))
+		rowCodes = append(rowCodes, getCodeword(table, getRightCodeWord(rowNum, rows, columns, byte(sl))))
 		rowCodes = append(rowCodes, stop_word)
 
 		codes = append(codes, rowCodes)
@@ -65,14 +196,7 @@ func EncodeWithColor(data string, securityLevel byte, color barcode.ColorScheme)
 	barcode.code = renderBarcode(codes)
 	barcode.width = (columns+4)*17 + 1
 
-	return barcode, nil
-}
-
-// Encodes the given data as PDF417 barcode.
-// securityLevel should be between 0 and 8. The higher the number, the more
-// additional error-correction codes are added.
-func Encode(data string, securityLevel byte) (barcode.Barcode, error) {
-	return EncodeWithColor(data, securityLevel, barcode.ColorScheme16)
+	return barcode
 }
 
 // encodeData returns the codewords of the PDF417 symbol matrix ready

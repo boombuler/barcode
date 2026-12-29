@@ -9,6 +9,17 @@ const (
 	minRows         = 3
 	moduleHeight    = 2
 	preferred_ratio = 3.0
+
+	// ISO/IEC 15438 allows up to 90 rows; Encode keeps to 30.
+	maxOptionRows = 90
+	// Annex O: (n + k) = (c * r) < 929
+	maxCodewords = 928
+
+	// ISO/IEC 15438 recommends a row height of at least 3 modules.
+	optionModuleHeight = 3
+
+	// ISO/IEC 15438 §5.8.3 requires a quiet zone of at least 2 modules.
+	defaultQuietZone = 2
 )
 
 func calculateNumberOfRows(m, k, c int) int {
