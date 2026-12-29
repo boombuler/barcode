@@ -1,6 +1,8 @@
 package pdf417
 
 import (
+	"image"
+	"image/color"
 	"reflect"
 	"strings"
 	"testing"
@@ -212,6 +214,7 @@ func TestEncodeWithOptionsErrors(t *testing.T) {
 		{"0 columns", "A", []Option{Level(2), WithColumns(0)}},
 		{"31 columns", "A", []Option{Level(2), WithColumns(31)}},
 		{"unknown compaction", "A", []Option{Level(2), WithColumns(3), Compaction(2)}},
+		{"negative quiet zone", "A", []Option{Level(2), WithColumns(3), WithQuietZone(-1)}},
 		// 88 data codewords need 91 rows in 1 column.
 		{"more than 90 rows", strings.Repeat("a", 104), []Option{Level(0), WithColumns(1), CompactionByte}},
 		// 400 data codewords at level 8 need 30x31 = 930 codewords.
@@ -229,7 +232,7 @@ func TestEncodeWithOptionsErrors(t *testing.T) {
 func TestEncodeWithOptionsSize(t *testing.T) {
 	data := strings.Repeat("PDF417 ", 8)
 	for c := 1; c <= maxCols; c++ {
-		code, err := EncodeWithOptions(data, Level(2), WithColumns(c))
+		code, err := EncodeWithOptions(data, Level(2), WithColumns(c), WithQuietZone(0))
 		if err != nil {
 			t.Fatalf("EncodeWithOptions(%d columns): %v", c, err)
 		}
@@ -245,17 +248,55 @@ func TestEncodeWithOptionsSize(t *testing.T) {
 
 func TestEncodeWithOptionsLastWins(t *testing.T) {
 	got, err := EncodeWithOptions("PDF417",
-		Level(1), WithColumns(5), CompactionByte,
-		Level(4), WithColumns(9), CompactionAuto)
+		Level(1), WithColumns(5), CompactionByte, WithQuietZone(0),
+		Level(4), WithColumns(9), CompactionAuto, WithQuietZone(4))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := EncodeWithOptions("PDF417", Level(4), WithColumns(9))
+	want, err := EncodeWithOptions("PDF417", Level(4), WithColumns(9), WithQuietZone(4))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("repeated options give a different symbol to the last ones alone")
+	}
+}
+
+func TestQuietZone(t *testing.T) {
+	symbol, err := EncodeWithOptions("PDF417", Level(2), WithColumns(3), WithQuietZone(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name string
+		opts []Option
+		want int
+	}{
+		{"default", []Option{Level(2), WithColumns(3)}, 2},
+		{"5 modules", []Option{Level(2), WithColumns(3), WithQuietZone(5)}, 5},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, err := EncodeWithOptions("PDF417", tt.opts...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			inner := symbol.Bounds().Add(image.Pt(tt.want, tt.want))
+			if got, want := code.Bounds(), inner.Inset(-tt.want); got != want {
+				t.Fatalf("bounds %v, want %v", got, want)
+			}
+			for y := 0; y < code.Bounds().Dy(); y++ {
+				for x := 0; x < code.Bounds().Dx(); x++ {
+					var want color.Color = color.White
+					if image.Pt(x, y).In(inner) {
+						want = symbol.At(x-tt.want, y-tt.want)
+					}
+					if got := code.At(x, y); got != want {
+						t.Fatalf("At(%d, %d) = %v, want %v", x, y, got, want)
+					}
+				}
+			}
+		})
 	}
 }
 

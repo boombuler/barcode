@@ -17,6 +17,9 @@ const (
 
 	// ISO/IEC 15438 recommends a row height of at least 3 modules.
 	optionModuleHeight = 3
+
+	// ISO/IEC 15438 §5.8.3 requires a quiet zone of at least 2 modules.
+	defaultQuietZone = 2
 )
 
 func calculateNumberOfRows(m, k, c int) int {

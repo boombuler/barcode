@@ -52,6 +52,7 @@ type config struct {
 	level      Level
 	columns    int
 	compaction Compaction
+	quietZone  int
 }
 
 // Level is the error correction level, from 0 to 8. The higher the
@@ -101,12 +102,29 @@ func (c Compaction) apply(cfg *config) error {
 	return nil
 }
 
+type quietZone int
+
+// WithQuietZone sets the width of the quiet zone on each side, in modules.
+// The default is 2; 0 leaves it out.
+func WithQuietZone(n int) Option {
+	return quietZone(n)
+}
+
+func (q quietZone) apply(cfg *config) error {
+	if q < 0 {
+		return fmt.Errorf("invalid quiet zone %d", q)
+	}
+	cfg.quietZone = int(q)
+	return nil
+}
+
 // EncodeWithOptions encodes the given data as PDF417 barcode.
 //
 // The Level and WithColumns options are required. When an option is
 // given more than once, the last one is used. Each row is 3 modules high.
+// The symbol has a quiet zone of 2 modules unless WithQuietZone is given.
 func EncodeWithOptions(data string, opts ...Option) (barcode.Barcode, error) {
-	cfg := config{level: -1}
+	cfg := config{level: -1, quietZone: defaultQuietZone}
 	for _, opt := range opts {
 		if err := opt.apply(&cfg); err != nil {
 			return nil, err
@@ -130,7 +148,9 @@ func EncodeWithOptions(data string, opts ...Option) (barcode.Barcode, error) {
 		return nil, fmt.Errorf("unable to fit data in barcode")
 	}
 
-	return newBarcode(data, dataWords, cfg.columns, rows, sl, barcode.ColorScheme16, optionModuleHeight), nil
+	bc := newBarcode(data, dataWords, cfg.columns, rows, sl, barcode.ColorScheme16, optionModuleHeight)
+	bc.quietZone = cfg.quietZone
+	return bc, nil
 }
 
 func compact(data string, c Compaction) ([]int, error) {
