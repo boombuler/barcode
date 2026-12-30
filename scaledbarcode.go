@@ -8,8 +8,8 @@ import (
 	"math"
 )
 
-// mapFunc maps from a pixel of the scaled barcode to the pixel (wx, wy)
-// of the wrapped barcode it shows. ok is false for the fill around the barcode.
+// mapFunc maps from a pixel of the scaled barcode to the offset (wx, wy)
+// from the wrapped barcode's Bounds().Min. ok is false for the fill around the barcode.
 type mapFunc func(x, y int) (wx, wy int, ok bool)
 
 type scaledBarcode struct {
@@ -17,6 +17,7 @@ type scaledBarcode struct {
 	mapFunc   mapFunc
 	rect      image.Rectangle
 	fill      color.Color
+	orgMin    image.Point
 	indexes   []uint8 // palette index for each pixel of wrapped barcode
 	stride    int     // width of the wrapped barcode
 	fillIndex uint8   // palette index of pixels outside of wrapped barcode
@@ -52,7 +53,7 @@ func (bc *scaledBarcode) At(x, y int) color.Color {
 	if !ok {
 		return bc.fill
 	}
-	return bc.wrapped.At(wx, wy)
+	return bc.wrapped.At(bc.orgMin.X+wx, bc.orgMin.Y+wy)
 }
 
 // ColorIndexAt implements [image.PalettedImage].
@@ -111,20 +112,22 @@ func ScaleWithFill(bc Barcode, width, height int, fill color.Color) (Barcode, er
 }
 
 func newScaledBC(wrapped Barcode, mapFunc mapFunc, rect image.Rectangle, fill color.Color) Barcode {
+	orgBounds := wrapped.Bounds()
 	result := &scaledBarcode{
 		wrapped: wrapped,
 		mapFunc: mapFunc,
 		rect:    rect,
 		fill:    fill,
+		orgMin:  orgBounds.Min,
 	}
 	palette, _ := wrapped.ColorModel().(color.Palette)
 	if palette != nil {
 		result.fillIndex = paletteIndex(palette, fill)
-		w, h := wrapped.Bounds().Dx(), wrapped.Bounds().Dy()
+		w, h := orgBounds.Dx(), orgBounds.Dy()
 		result.stride = w
 		result.indexes = make([]uint8, 0, w*h)
-		for y := 0; y < h; y++ {
-			for x := 0; x < w; x++ {
+		for y := orgBounds.Min.Y; y < orgBounds.Max.Y; y++ {
+			for x := orgBounds.Min.X; x < orgBounds.Max.X; x++ {
 				result.indexes = append(result.indexes, paletteIndex(palette, wrapped.At(x, y)))
 			}
 		}
